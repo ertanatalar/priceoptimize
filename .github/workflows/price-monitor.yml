@@ -28,4 +28,51 @@ jobs:
             --header "Authorization: Bearer $MONITOR_API_TOKEN" \
             --header "Content-Type: application/json" \
             --data '{}' \
+            --output "$RUNNER_TEMP/price-monitor-result.json" \
             https://price-optimizer-database-api.onrender.com/v1/monitor
+
+      - name: Fiyat kontrolü sonuçlarını özetle
+        run: |
+          python3 - "$RUNNER_TEMP/price-monitor-result.json" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          try:
+              with open(sys.argv[1], encoding="utf-8") as response:
+                  report = json.load(response)
+              counts = [report[k] for k in ("checked", "successful", "failed", "deferred")]
+              results = report["results"]
+              if any(type(n) is not int or n < 0 for n in counts) or not isinstance(results, list):
+                  raise ValueError
+          except (OSError, ValueError, KeyError, TypeError):
+              print("::error title=Fiyat kontrolü::API yanıtı okunamadı veya beklenen alanlar eksik.")
+              sys.exit(1)
+
+          checked, successful, failed, deferred = counts
+          failures = set()
+          for result in results:
+              if not isinstance(result, dict) or result.get("status") != "error":
+                  continue
+              source = result.get("sourceId")
+              source = str(source) if type(source) is int and source >= 0 else "bilinmiyor"
+              code = result.get("errorCode")
+              code = code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) else "BILINMIYOR"
+              failures.add((source, code))
+
+          if failed and not failures:
+              print(f"::warning title=Fiyat kaynağı hatası::{failed} kaynak başarısız; kaynak ayrıntıları yok.")
+          for source, code in sorted(failures):
+              print(f"::warning title=Fiyat kaynağı hatası::Kaynak {source}: {code}")
+
+          summary = [
+              "## Rakip fiyat kontrolü",
+              f"Kontrol edilen: **{checked}** · Başarılı: **{successful}** · "
+              f"Başarısız: **{failed}** · Ertelenen: **{deferred}**",
+          ]
+          if failures:
+              summary.extend(["", *[f"- Kaynak {source}: {code}" for source, code in sorted(failures)]])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              output.write("\n".join(summary) + "\n")
+          PY
