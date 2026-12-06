@@ -22,6 +22,84 @@ const user = { userId: 'subject', identityProvider: 'auth0', email: 'person@exam
 const account = { userId: 'user-1', organizationId: 'org-1', scope: 'organization', role: 'owner', subscriptionState: 'active', trialEndsAt: '2099-01-01' };
 const hash = async (v) => createHash('sha256').update(v).digest('hex');
 
+function dashboardHarness({ identity = user, context = account } = {}) {
+  const calls = [];
+  const records = [
+    { id: 1, organizationId: 'org-1', name: 'Client A' },
+    { id: 2, organizationId: 'org-1', name: 'Client B' },
+    { id: 3, organizationId: 'org-2', name: 'Client C' },
+  ];
+  const clientId = context?.scope === 'client' ? context.clientId : null;
+  const mocks = {
+    '@/app/chatgpt-auth': { getChatGPTUser: async () => identity },
+    '@/lib/account': { getAccount: async () => context },
+    '@/lib/billing': { paddleConfigured: () => false },
+    '@/lib/plans': { STARTER_PLAN: { name: 'Test plan' }, sourceLimitForState: () => 50 },
+    '@/db/mysql': {
+      mysqlConfigured: () => true,
+      query: async (sql, params) => {
+        calls.push({ sql, params });
+        const sources = sql.includes('FROM competitor_sources s');
+        assert.deepEqual(Array.from(params), sources
+          ? [context.organizationId, context.organizationId, context.organizationId, clientId, clientId]
+          : [context.organizationId, clientId, clientId]);
+        assert.match(sql, /WHERE [cps]\.organization_id=\? AND \(\? IS NULL OR c\.id=\?\)/);
+        const clients = records.filter(row => row.organizationId === context.organizationId && (clientId === null || row.id === clientId));
+        if (sql.includes('FROM clients c')) return clients;
+        if (sql.includes('FROM products p JOIN clients c')) return clients.map(row => ({ id: row.id * 10, clientId: row.id, name: row.name + ' product' }));
+        return clients.map(row => ({ id: row.id * 100, productId: row.id * 10, clientName: row.name, merchant: 'Test merchant', price: 100, error: null, inStock: 1, isPriceAnomaly: 0 }));
+      },
+    },
+  };
+  return { calls, route: load('app/api/dashboard/route.ts', mocks), mocks };
+}
+
+test('anonymous dashboard and export requests cannot read client data, including with forged identity headers', async () => {
+  const h = dashboardHarness({ identity: null });
+  for (const file of ['app/api/dashboard/route.ts', 'app/api/data-export/route.ts']) {
+    const route = load(file, h.mocks);
+    const response = await route.GET(new Request('https://app.test/api/dashboard?organizationId=org-2&clientId=3', {
+      headers: { 'oai-authenticated-user-id': 'forged', 'oai-authenticated-user-email': 'owner@example.invalid' },
+    }));
+    assert.equal(response.status, 401);
+    assert.deepEqual(Object.keys(await response.json()), ['error']);
+  }
+  assert.equal(h.calls.length, 0);
+});
+
+test('organization clients are selected from authenticated membership rather than caller-supplied organization and client IDs', async () => {
+  const h = dashboardHarness();
+  const response = await h.route.GET(new Request('https://app.test/api/dashboard?organizationId=org-2&clientId=3'));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).clients.map(row => row.name), ['Client A', 'Client B']);
+  assert.equal(h.calls.length, 3);
+  const other = dashboardHarness({ context: { ...account, organizationId: 'org-2', userId: 'user-2' } });
+  const data = await (await other.route.GET(new Request('https://app.test/api/dashboard?organizationId=org-1'))).json();
+  assert.deepEqual(data.clients.map(row => row.name), ['Client C']);
+});
+
+test('a client portal cannot retrieve another client through dashboard query parameters or related product/source lists', async () => {
+  const h = dashboardHarness({ context: { ...account, scope: 'client', role: 'viewer', clientId: 1 } });
+  const response = await h.route.GET(new Request('https://app.test/api/dashboard?clientId=2&organizationId=org-2'));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(data.clients.map(row => row.name), ['Client A']);
+  assert.deepEqual(data.products.map(row => row.clientId), [1]);
+  assert.deepEqual(data.sources.map(row => row.clientName), ['Client A']);
+  assert.equal(data.account.scope, 'client');
+  assert.equal(data.account.clientId, 1);
+});
+
+test('a newly signed-in account without membership receives onboarding without a client listing', async () => {
+  const h = dashboardHarness({ context: null });
+  const response = await h.route.GET(new Request('https://app.test/api/dashboard'));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.needsOnboarding, true);
+  assert.equal(Object.hasOwn(data, 'clients'), false);
+  assert.equal(h.calls.length, 0);
+});
+
 test('checkout CSP permits official Paddle endpoints and isolates live from sandbox', async () => {
   for (const environment of ['sandbox', 'production']) {
     const config = load('next.config.ts', {}, { PADDLE_ENVIRONMENT: environment }).default;

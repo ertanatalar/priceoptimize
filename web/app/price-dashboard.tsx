@@ -18,7 +18,6 @@ import {
   PackagePlus,
   Plus,
   Search,
-  Settings2,
   ShieldCheck,
   Store,
   Tag,
@@ -38,6 +37,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { BillingActions } from '@/app/billing-actions';
+import { DashboardSettings } from '@/components/dashboard-settings';
 import {
   Card,
   CardContent,
@@ -179,28 +179,46 @@ export function PriceDashboard({ userEmail }: { userEmail: string }) {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const batchResultRef = useRef<HTMLInputElement>(null);
+  const loadVersion = useRef(0);
+
+  const clearPrivateData = useCallback(() => {
+    setData(initialData);
+    setSearch('');
+    setSelectedProductId(null);
+    setClientOpen(false);
+    setProductOpen(false);
+    setWatchOpen(false);
+    setDeleteTarget(null);
+    setMoveTarget(null);
+  }, []);
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
       const response = await fetch('/api/dashboard', { cache: 'no-store' });
       const next = (await response.json()) as DashboardData & {
         error?: string;
         needsOnboarding?: boolean;
       };
+      if (version !== loadVersion.current) return;
       if (next.needsOnboarding) {
+        clearPrivateData();
         setOnboardingOpen(true);
         return;
       }
       if (!response.ok) {
+        clearPrivateData();
         setMessage(next.error ?? t("Veriler yüklenemedi."));
         return;
       }
       setData(next);
       setLastUpdatedAt(new Date());
     } catch {
+      if (version !== loadVersion.current) return;
+      clearPrivateData();
       setMessage(t("Güvenli veri bağlantısına ulaşılamadı."));
     }
-  }, []);
+  }, [clearPrivateData]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -318,6 +336,7 @@ export function PriceDashboard({ userEmail }: { userEmail: string }) {
     : filteredSources;
   const best = featuredProduct?.best ?? bestFromSources(featuredSources);
   const isClientPortal = data.account?.scope === 'client';
+  const isOrganizationAccount = data.account?.scope === 'organization';
 
   async function addClient(formData: FormData) {
     setSaving(true);
@@ -632,11 +651,11 @@ export function PriceDashboard({ userEmail }: { userEmail: string }) {
       error?: string;
       requestId?: string;
     };
-    setMessage(
-      response.ok
+    const requestMessage = response.ok
         ? t("Veri erişim talebiniz alındı: {0}", [result.requestId])
-        : (result.error ?? t("Talep alınamadı.")),
-    );
+        : (result.error ?? t("Talep alınamadı."));
+    setMessage(requestMessage);
+    return requestMessage;
   }
 
   async function requestErasureAction() {
@@ -686,7 +705,7 @@ export function PriceDashboard({ userEmail }: { userEmail: string }) {
                   label={t("Genel görünüm")}
                   active
                 />
-                {!isClientPortal && (
+                {isOrganizationAccount && (
                   <NavItem
                     icon={<Building2 />}
                     label={t("Müşteriler")}
@@ -705,7 +724,7 @@ export function PriceDashboard({ userEmail }: { userEmail: string }) {
           <SidebarGroup className="mt-auto">
             <SidebarGroupContent>
               <SidebarMenu>
-                <NavItem icon={<Settings2 />} label={t("Ayarlar")} />
+                <DashboardSettings account={data.account} userEmail={userEmail} onAccessRequest={requestPrivacyAction} />
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -1155,7 +1174,7 @@ export function PriceDashboard({ userEmail }: { userEmail: string }) {
             </div>
           </section>
 
-          {!isClientPortal && (
+          {isOrganizationAccount && (
             <Card className="mt-5 border-0 bg-white shadow-sm ring-1 ring-slate-200/80">
               <CardHeader>
                 <CardTitle>{t("Müşteriler")}</CardTitle>
