@@ -2,8 +2,9 @@ import { getTranslator } from '@/lib/i18n-server';
 import { CheckCircle2 } from 'lucide-react';
 import { PublicSite } from '@/components/public-site';
 import { STARTER_PLAN } from '@/lib/plans';
+import { publicMetadata } from '@/lib/publication';
 
-export async function generateMetadata() { const { t } = await getTranslator(); return { title: t("Fiyatlandırma — Aylık 29 USD | Price Optimizer"), description: t("50 rakip link için aylık 29 USD. 30 gün kartsız, 10 link ile deneyin.") }; }
+export async function generateMetadata() { const { t } = await getTranslator(); return publicMetadata('/pricing', t("Fiyatlandırma — Aylık 29 USD | Price Optimizer"), t("50 rakip link için aylık 29 USD. 30 gün kartsız, 10 link ile deneyin.")); }
 
 export default async function PricingPage() {
   const { t, locale } = await getTranslator();

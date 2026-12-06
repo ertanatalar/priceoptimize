@@ -1,6 +1,7 @@
 import { getTranslator } from '@/lib/i18n-server';
 import { PolicyPage, seller } from '@/components/public-site';
-export async function generateMetadata() { const { t } = await getTranslator(); return { title: t("Gizlilik Politikası | Price Optimizer") }; }
+import { publicMetadata } from '@/lib/publication';
+export async function generateMetadata() { const { t } = await getTranslator(); return publicMetadata('/privacy', t("Gizlilik Politikası | Price Optimizer"), t("Hesap ve fiyat takip hizmetini sunarken hangi verileri, neden işlediğimizi açıklıyoruz.")); }
 export default async function PrivacyPage() {
   const { t, locale } = await getTranslator();
  return <PolicyPage title={t("Gizlilik politikası")} intro={t("Hesap ve fiyat takip hizmetini sunarken hangi verileri, neden işlediğimizi açıklıyoruz.")}>

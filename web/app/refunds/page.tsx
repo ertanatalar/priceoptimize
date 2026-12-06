@@ -1,6 +1,7 @@
 import { getTranslator } from '@/lib/i18n-server';
 import { PolicyPage, seller } from '@/components/public-site';
-export async function generateMetadata() { const { t } = await getTranslator(); return { title: t("İade ve İptal Politikası | Price Optimizer") }; }
+import { publicMetadata } from '@/lib/publication';
+export async function generateMetadata() { const { t } = await getTranslator(); return publicMetadata('/refunds', t("İade ve İptal Politikası | Price Optimizer"), t("Aboneliğinizi durdurma ve ödeme hakkında yardım isteme yolları.")); }
 export default async function RefundsPage() {
   const { t, locale } = await getTranslator();
  return <PolicyPage title={t("İade ve iptal")} intro={t("Aboneliğinizi durdurma ve ödeme hakkında yardım isteme yolları.")}>
