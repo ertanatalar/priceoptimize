@@ -1,6 +1,41 @@
 # AdSense Readiness Notes
 
-This project keeps the AdSense review flow production-safe and avoids showing ad code on low-value or non-publisher screens before approval.
+The live Render web service (`priceoptimize-web`) builds the `web/` application
+from `codex/aiven-mysql-test`. The Django application retained at the repository
+root is not the current public web deployment.
+
+## Current web application — 6 December 2026
+
+- Publisher account: `ca-pub-1440594600782472`.
+- `web/public/ads.txt` declares the verified publisher as a direct Google seller.
+- The root metadata includes `google-adsense-account` for ownership verification.
+  Verification uses the **Meta tag** option in AdSense; it does not load an ad script.
+- Public product guides, about, how-to and FAQ pages are reachable from navigation.
+  Detailed editorial content is available in Turkish and English; other selected
+  interface languages use explicitly marked English article content.
+- `/tools/price-comparison` is an account-free calculator with worked examples.
+  Its input values stay in component memory and are not sent by the tool or stored.
+- `/robots.txt` and `/sitemap.xml` describe the public routes and exclude account,
+  API, preference-changing and capture routes from crawling.
+- Public pages have their own titles, descriptions and canonical URLs. Responses
+  that depend on language remain uncacheable and vary by Cookie and Accept-Language.
+- Advertising scripts, ad placements and advertising-cookie collection remain
+  disabled. Any future ad activation needs its own privacy and consent assessment.
+
+From `web/`, run `pnpm test`, `pnpm test:security`,
+`pnpm exec tsc --noEmit --incremental false`, and `pnpm build` before release.
+Check the production build over HTTP and in a browser, including calculator
+interaction, invalid inputs, Turkish and English content, and mobile layout.
+
+Before requesting review, verify the live publisher ID, all sitemap routes,
+the public calculator, metadata, crawl endpoints and Render health check.
+AdSense reported **Low value content** on the existing site. Improvements and a
+new review request do not guarantee approval, crawl timing or immediate account
+activation. Observe and report the status actually returned by Google.
+
+## Retained Django application
+
+The notes and checks below apply to the older Django application only.
 
 ## What Is Implemented
 

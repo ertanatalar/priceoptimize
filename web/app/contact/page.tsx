@@ -1,6 +1,7 @@
 import { getTranslator } from '@/lib/i18n-server';
 import { PolicyPage, seller } from '@/components/public-site';
-export async function generateMetadata() { const { t } = await getTranslator(); return { title: t("İletişim ve Destek | Price Optimizer") }; }
+import { publicMetadata } from '@/lib/publication';
+export async function generateMetadata() { const { t } = await getTranslator(); return publicMetadata('/contact', t("İletişim ve Destek | Price Optimizer"), t("Ürün, bağlantı desteği, abonelik ve kişisel veri talepleri için bize ulaşın.")); }
 export default async function ContactPage() {
   const { t, locale } = await getTranslator();
  return <PolicyPage title={t("Bir sorunuz mu var?")} intro={t("Ürün, bağlantı desteği, abonelik ve kişisel veri talepleri için bize ulaşın.")}><section><h2>Price Optimizer</h2><p>{t("Hizmet sağlayıcısı:")}{' '}{seller.name}<br />{t("Faaliyet ülkesi: Türkiye")}<br />{t("E-posta:")}{' '}<a href={`mailto:${seller.email}`}>{seller.email}</a></p></section><section><h2>{t("Size nasıl yardımcı olabiliriz?")}</h2><p>{t("Fiyat toplama sorunlarında ilgili ürün bağlantısını ve son kontrol tarihini ekleyin. Faturalandırma taleplerinde hesap e-postası ve varsa işlem numarasını paylaşabilirsiniz. Parola, kimlik belgesi veya ödeme kartı bilgisi göndermeyin.")}</p></section><section><h2>{t("Ödeme desteği")}</h2><p>{t("Paddle üzerinden yapılmış ödemelerin makbuz, iptal ve iade desteği için")}{' '}<a href="https://paddle.net">{t("Paddle alıcı desteğine")}</a> {' '}{t("de ulaşabilirsiniz.")}</p></section></PolicyPage>; }

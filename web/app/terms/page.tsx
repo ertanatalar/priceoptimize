@@ -1,6 +1,7 @@
 import { getTranslator } from '@/lib/i18n-server';
 import { PolicyPage, seller } from '@/components/public-site';
-export async function generateMetadata() { const { t } = await getTranslator(); return { title: t("Kullanım Koşulları | Price Optimizer") }; }
+import { publicMetadata } from '@/lib/publication';
+export async function generateMetadata() { const { t } = await getTranslator(); return publicMetadata('/terms', t("Kullanım Koşulları | Price Optimizer"), t("Price Optimizer hizmetinin kapsamı, abonelik ve kullanım kuralları.")); }
 export default async function TermsPage() {
   const { t, locale } = await getTranslator();
  return <PolicyPage title={t("Kullanım koşulları")} intro={t("Price Optimizer hizmetinin kapsamı, abonelik ve kullanım kuralları.")}>
