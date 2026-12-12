@@ -87,6 +87,9 @@ function createPool() {
     ...databaseConnectionOptions(),
     ssl: { ca, rejectUnauthorized: true },
     connectionLimit: 8,
+    connectTimeout: 3000,
+    waitForConnections: true,
+    queueLimit: 20,
     enableKeepAlive: true,
     keepAliveInitialDelay: 0,
     decimalNumbers: true,
@@ -114,6 +117,9 @@ async function migrate() {
 export function createApp(pool, apiToken, monitorToken = apiToken) {
   return createServer(async (request, response) => {
     try {
+      if (request.method === 'GET' && request.url === '/live') {
+        return json(response, 200, { status: 'ok' });
+      }
       if (request.method === 'GET' && request.url === '/health') {
         await pool.query('SELECT 1 AS ok');
         return json(response, 200, { status: 'ok', database: 'mysql' });
