@@ -35,6 +35,7 @@ function tokenMatches(header, expected) {
 }
 
 function json(response, status, payload) {
+  if (response.destroyed || response.writableEnded) return;
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -87,6 +88,9 @@ function createPool() {
     ...databaseConnectionOptions(),
     ssl: { ca, rejectUnauthorized: true },
     connectionLimit: 8,
+    connectTimeout: 3000,
+    waitForConnections: true,
+    queueLimit: 20,
     enableKeepAlive: true,
     keepAliveInitialDelay: 0,
     decimalNumbers: true,
@@ -112,11 +116,28 @@ async function migrate() {
 }
 
 export function createApp(pool, apiToken, monitorToken = apiToken) {
+  let pendingProbe;
+  function probeDatabase() {
+    if (!pendingProbe) {
+      pendingProbe = Promise.resolve().then(() => pool.query('SELECT 1 AS ok')).finally(() => { pendingProbe = undefined; });
+    }
+    return pendingProbe;
+  }
   return createServer(async (request, response) => {
     try {
+      if (request.method === 'GET' && request.url === '/live') {
+        return json(response, 200, { status: 'ok' });
+      }
       if (request.method === 'GET' && request.url === '/health') {
-        await pool.query('SELECT 1 AS ok');
-        return json(response, 200, { status: 'ok', database: 'mysql' });
+        let timer;
+        try {
+          await Promise.race([probeDatabase(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Readiness timeout')), 2000); })]);
+          return json(response, 200, { status: 'ok', database: 'mysql' });
+        } catch {
+          return json(response, 503, { status: 'unhealthy', database: 'mysql' });
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
       if (request.method !== 'POST' || !['/v1/query', '/v1/transaction', '/v1/source-transaction', '/v1/monitor', '/v1/browser-notify'].includes(request.url)) {

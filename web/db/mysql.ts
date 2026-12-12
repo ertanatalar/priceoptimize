@@ -15,21 +15,22 @@ function configuration() {
   return { url, token };
 }
 
-async function request<T>(path: string, body: unknown): Promise<T> {
+async function request<T>(path: string, body: unknown, timeoutMs = 15000): Promise<T> {
   const { url, token } = configuration();
   const response = await fetch(`${url}${path}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
     cache: 'no-store',
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json() as { error?: string } & T;
   if (!response.ok) throw new DatabaseRequestError(payload.error || 'MySQL işlemi başarısız.', response.status);
   return payload;
 }
 
-export async function query<T extends Record<string, unknown>>(sql: string, params: SqlValue[] = []) {
-  const result = await request<{ rows: T[] }>('/v1/query', { sql, params });
+export async function query<T extends Record<string, unknown>>(sql: string, params: SqlValue[] = [], timeoutMs = 15000) {
+  const result = await request<{ rows: T[] }>('/v1/query', { sql, params }, timeoutMs);
   return result.rows;
 }
 
