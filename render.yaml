@@ -2,11 +2,11 @@ services:
   - type: web
     name: priceoptimize-web
     runtime: node
-    plan: free
+    plan: starter
     rootDir: web
     buildCommand: pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
-    healthCheckPath: /api/health
+    healthCheckPath: /api/live
     envVars:
       - key: NODE_ENV
         value: production
@@ -42,7 +42,7 @@ services:
     rootDir: backend
     buildCommand: pnpm install --frozen-lockfile
     startCommand: pnpm start
-    healthCheckPath: /health
+    healthCheckPath: /live
     envVars:
       - key: NODE_ENV
         value: production
