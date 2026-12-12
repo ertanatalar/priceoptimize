@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    await query<{ ok: number }>('SELECT 1 AS ok');
+    await query<{ ok: number }>('SELECT 1 AS ok', [], 2000);
     return localeJson(request,
       { status: 'ok', database: 'mysql' },
       { headers: { 'cache-control': 'no-store' } },
